@@ -258,9 +258,10 @@ def test_nullable_historical_sides_are_limited_to_soft_modern_controls():
         validate_historical_boundary_registry(hard)
 
 
-def test_all_nineteen_natural_earth_controls_are_nonempty_and_packet_assets_are_pinned():
+def test_all_nineteen_natural_earth_controls_are_nonempty_and_packet_assets_are_pinned(require_local):
     controls = _control_module()
     assert len(controls.CONTROLS) == 19
+    require_local(controls.COUNTRIES, controls.STATES_PROVINCES)
     for region, (_left, _right, suffix) in sorted(controls.CONTROLS.items()):
         first = controls.extract_control(region)
         second = controls.extract_control(region)
@@ -274,12 +275,17 @@ def test_all_nineteen_natural_earth_controls_are_nonempty_and_packet_assets_are_
         assert shape(boundary["geometry"]).equals_exact(first, 0)
 
 
-def test_oceania_controls_use_the_exact_admin1_archive_and_units():
+def test_natural_earth_admin1_archive(require_local):
     controls = _control_module()
-    assert controls.ADMIN1_CONTROLS == {"053", "054", "057", "061"}
+    require_local(controls.STATES_PROVINCES)
     assert controls.NATURAL_EARTH_ADMIN1_SHA256 == hashlib.sha256(
         controls.STATES_PROVINCES.read_bytes()
     ).hexdigest()
+
+
+def test_oceania_controls_use_the_exact_admin1_archive_and_units():
+    controls = _control_module()
+    assert controls.ADMIN1_CONTROLS == {"053", "054", "057", "061"}
     assert {region: controls.CONTROLS[region][:2] for region in controls.ADMIN1_CONTROLS} == {
         "053": ("AU-WA", "AU-SA"),
         "054": ("PG-CPM", "PG-NCD"),

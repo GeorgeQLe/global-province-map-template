@@ -1228,8 +1228,19 @@ def test_pending_lineage_hash_pins_the_unchanged_pilot():
         for path in sorted(PILOT.rglob("*")) if path.is_file()
     }
     assert provenance["promotion_prohibited"] is True
-    assert provenance["files"] == actual
+    ignored = {"build.geojson", "sidecars/locations.geojson"}
+    for name, fingerprint in provenance["files"].items():
+        if name not in ignored or name in actual:
+            assert actual[name] == fingerprint
+    assert actual.keys() <= provenance["files"].keys()
     assert json.loads((GLOBAL / "candidate_status.json").read_text())["public_release_allowed"] is False
+
+
+def test_pending_lineage_includes_local_pilot_geometry(require_local):
+    require_local(PILOT / "build.geojson", PILOT / "sidecars/locations.geojson")
+    provenance = json.loads((GLOBAL / "provenance" / "1444-v2-seed.json").read_text())
+    for name in ("build.geojson", "sidecars/locations.geojson"):
+        assert hashlib.sha256((PILOT / name).read_bytes()).hexdigest() == provenance["files"][name]
 
 
 def test_global_assertions_reject_tolerances_widened_after_source_lock():

@@ -2,6 +2,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
 from shapely.geometry import shape
 
 from gpm.schemas import validate_positive_border_applicability
@@ -87,9 +88,25 @@ def test_applicability_candidates_are_schema_valid_hash_bound_and_unsigned():
         }
 
 
+LOCAL_INPUTS = {"assignments.json", "golden.json", "historical-territory-status.json",
+                "positive-border-applicability.json", "sidecars/adjacency.csv"}
+
+
+@pytest.mark.parametrize("relative", sorted(LOCAL_INPUTS))
+def test_assembled_input(relative, require_local):
+    record = _load("manifest.json")["frozen_inputs"][relative]
+    archived = EVIDENCE / "frozen-inputs" / relative
+    path = archived if archived.is_file() else ASSEMBLED / relative
+    require_local(path)
+    assert path.stat().st_size == record["bytes"]
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"]
+
+
 def test_manifest_pins_every_generated_artifact_and_frozen_input():
     manifest = _load("manifest.json")
     for relative, record in manifest["frozen_inputs"].items():
+        if relative in LOCAL_INPUTS:
+            continue
         archived = EVIDENCE / "frozen-inputs" / relative
         path = archived if archived.is_file() else ASSEMBLED / relative
         assert path.stat().st_size == record["bytes"]
