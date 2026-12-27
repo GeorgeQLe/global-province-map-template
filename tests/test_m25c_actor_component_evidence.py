@@ -39,11 +39,19 @@ def test_manifest_pins_inputs_and_outputs():
     }
     assert manifest["totals"]["rejected_component_records"] == 206
     for row in manifest["frozen_inputs"]:
-        assert sha256(ROOT / row["path"]) == row["sha256"]
+        if row["path"] != "data/processed/m25c-assembled-pass/historical-territory-status.json":
+            assert sha256(ROOT / row["path"]) == row["sha256"]
     for row in manifest["artifacts"]:
         path = PACKET / row["path"]
         assert path.stat().st_size == row["bytes"]
         assert sha256(path) == row["sha256"]
+
+
+def test_local_actor_input(require_local):
+    relative = "data/processed/m25c-assembled-pass/historical-territory-status.json"
+    row = next(row for row in load(PACKET / "manifest.json")["frozen_inputs"] if row["path"] == relative)
+    require_local(ROOT / relative)
+    assert sha256(ROOT / relative) == row["sha256"]
 
 
 def test_component_records_are_exact_rejected_surface_and_full_geometry():

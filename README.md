@@ -29,6 +29,31 @@ Hierarchy the pipeline targets:
 This repository does not include proprietary game data, Paradox map files, or
 restricted geodata.
 
+## Quick start
+
+Needs Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). uv installs the
+other packages the first time you run a command.
+
+Look at the small Western Europe sample in the browser, with no map data to
+download:
+
+```bash
+git clone https://github.com/GeorgeQLe/global-province-map-template.git
+cd global-province-map-template
+uv run gpm review \
+  --province-input samples/scaffold-we-ce/provinces.geojson \
+  --adjacency-input samples/scaffold-we-ce/adjacency.csv
+```
+
+Run the clean-checkout tests with `uv run --locked --extra dev pytest --offline -rs`.
+This reports skips for missing local Natural Earth archives, generated pilot
+geometry and assembled historical inputs. Omit `--offline` for strict data
+validation. An offline pass does not certify the historical map.
+
+To build the whole world you need to download the source maps first. The
+commands are under [Quick verification](#status), at the end of the Status
+section. `uv run gpm --help` lists everything else.
+
 ## Initial Data Strategy
 
 The preferred core stack is:
