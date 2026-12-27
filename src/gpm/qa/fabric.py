@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 from collections import Counter
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -177,8 +178,11 @@ def run_fabric_qa(*, location_input: Path, adjacency_input: Path | None = None,
                     f"Lineage and manifest {key} differ.",
                 ))
     meta = collection.get("gpm") if isinstance(collection.get("gpm"), dict) else {}
+    feature_by_id: dict[str, dict[str, Any]] = {}
+    for item, location_id in _identified_features(features):
+        feature_by_id.setdefault(location_id, item)
     for location_id, _geom in geoms:
-        feature = next((item for item in features if (item.get("properties") or {}).get("location_id") == location_id), None)
+        feature = feature_by_id.get(location_id)
         props = (feature or {}).get("properties") or {}
         if str(props.get("fabric_revision")) != str(meta.get("fabric_revision")):
             findings.append(_finding(
@@ -290,6 +294,14 @@ def run_paintability_qa(*, location_input: Path, boundary_input: Path,
 
 def _finding(code: str, severity: str, message: str, affected_ids: list[str] | None = None) -> dict[str, Any]:
     return {"code": code, "severity": severity, "message": message, "affected_ids": affected_ids or []}
+
+
+def _identified_features(features: list[dict[str, Any]]) -> Iterator[tuple[dict[str, Any], str]]:
+    for item in features:
+        props = item.get("properties") if isinstance(item, dict) else None
+        location_id = props.get("location_id") if isinstance(props, dict) else None
+        if isinstance(location_id, str):
+            yield item, location_id
 
 
 def _read_json(path: Path, label: str, *, required: bool = True) -> dict[str, Any]:

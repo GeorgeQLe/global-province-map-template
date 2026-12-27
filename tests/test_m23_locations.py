@@ -10,6 +10,7 @@ from shapely.geometry import shape
 from shapely.ops import unary_union
 
 import gpm.cli as cli
+import gpm.qa.fabric as fabric
 from gpm.builders.aggregation import aggregate_location_provinces
 from gpm.builders.adjacency import build_land_adjacency
 from gpm.builders.hierarchy import build_hierarchy
@@ -308,6 +309,42 @@ def test_fabric_qa_is_fail_closed_and_resolves_land_from_manifest(tmp_path: Path
     report = json.loads(Path(failed.report_output).read_text())
     assert failed.status == "fail"
     assert "missing_or_malformed_adjacency" in {item["code"] for item in report["findings"]}
+
+
+def test_fabric_qa_checks_revisions_without_rescanning_every_location(tmp_path: Path, monkeypatch) -> None:
+    land, admin = _inputs(tmp_path)
+    output = tmp_path / "fabric"
+    build_location_fabric(
+        land_input=land, admin0_input=admin, output_dir=output, target_location_count=24,
+    )
+    locations_path = output / "locations.geojson"
+    collection = json.loads(locations_path.read_text())
+    stale = collection["features"][-1]["properties"]
+    stale["fabric_revision"] = "stale"
+    _write(locations_path, collection)
+
+    class CountingList(list):
+        scans = 0
+
+        def __iter__(self):
+            CountingList.scans += 1
+            return super().__iter__()
+
+    read_json = fabric._read_json
+
+    def read_counted(path: Path, label: str, **options: bool) -> dict:
+        value = read_json(path, label, **options)
+        if isinstance(value.get("features"), list) and Path(path) == locations_path:
+            value["features"] = CountingList(value["features"])
+        return value
+
+    monkeypatch.setattr(fabric, "_read_json", read_counted)
+    result = run_fabric_qa(location_input=locations_path)
+    findings = json.loads(Path(result.report_output).read_text())["findings"]
+    mismatched = [item for item in findings if item["code"] == "location_revision_mismatch"]
+    assert [item["affected_ids"] for item in mismatched] == [[stale["location_id"]]]
+    assert result.location_count > 10
+    assert CountingList.scans <= 5
 
 
 def test_fabric_qa_supports_manifest_declared_natural_earth_zip_land(tmp_path: Path) -> None:
