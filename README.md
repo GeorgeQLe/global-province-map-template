@@ -45,6 +45,11 @@ uv run gpm review \
   --adjacency-input samples/scaffold-we-ce/adjacency.csv
 ```
 
+Run the clean-checkout tests with `uv run --locked --extra dev pytest --offline -rs`.
+This reports skips for missing local Natural Earth archives, generated pilot
+geometry and assembled historical inputs. Omit `--offline` for strict data
+validation. An offline pass does not certify the historical map.
+
 To build the whole world you need to download the source maps first. The
 commands are under [Quick verification](#status), at the end of the Status
 section. `uv run gpm --help` lists everything else.
